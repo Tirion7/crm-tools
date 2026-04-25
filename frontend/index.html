@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NeighborLink</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        var(--tg-theme-bg-color,          #ffffff);
+      --text:      var(--tg-theme-text-color,         #000000);
+      --hint:      var(--tg-theme-hint-color,         #888888);
+      --btn:       var(--tg-theme-button-color,       #2481cc);
+      --btn-text:  var(--tg-theme-button-text-color,  #ffffff);
+      --secondary: var(--tg-theme-secondary-bg-color, #f1f1f1);
+      --link:      var(--tg-theme-link-color,         #2481cc);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ── Screens ── */
+    .screen { display: none; padding: 20px 16px; animation: fadeIn .15s ease; }
+    .screen.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; } }
+
+    /* ── Screen 1: Home ── */
+    .home-hero {
+      text-align: center;
+      padding: 48px 0 36px;
+    }
+    .home-hero .logo { font-size: 52px; }
+    .home-hero h1 { font-size: 26px; font-weight: 800; margin: 10px 0 6px; }
+    .home-hero p { color: var(--hint); font-size: 14px; }
+
+    .big-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      padding: 26px 20px 22px;
+      border-radius: 18px;
+      border: none;
+      cursor: pointer;
+      margin-bottom: 14px;
+      transition: transform .1s, opacity .1s;
+    }
+    .big-btn:active { transform: scale(0.97); opacity: 0.85; }
+    .big-btn .emoji { font-size: 44px; margin-bottom: 10px; }
+    .big-btn .label { font-size: 19px; font-weight: 700; }
+    .big-btn .desc  { font-size: 13px; font-weight: 400; margin-top: 4px; opacity: 0.8; }
+
+    .btn-go-out   { background: var(--btn);       color: var(--btn-text); }
+    .btn-need-help { background: var(--secondary); color: var(--text); }
+
+    /* ── Shared header ── */
+    .screen-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 22px;
+      padding-top: 4px;
+    }
+    .back-btn {
+      background: none;
+      border: none;
+      color: var(--link);
+      font-size: 16px;
+      cursor: pointer;
+      padding: 4px 8px 4px 0;
+      flex-shrink: 0;
+    }
+    .screen-header h2 { font-size: 19px; font-weight: 700; }
+
+    /* ── Forms ── */
+    .form-group { margin-bottom: 14px; }
+    .form-group label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--hint);
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      margin-bottom: 7px;
+    }
+    .form-group select,
+    .form-group input,
+    .form-group textarea {
+      width: 100%;
+      padding: 13px 14px;
+      border: 1.5px solid transparent;
+      border-radius: 12px;
+      background: var(--secondary);
+      color: var(--text);
+      font-size: 16px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color .2s;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+    .form-group select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M0 0l6 8 6-8z' fill='%23888'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 36px; }
+    .form-group select:focus,
+    .form-group input:focus,
+    .form-group textarea:focus { border-color: var(--btn); }
+    .form-group textarea { resize: none; height: 82px; }
+
+    .primary-btn {
+      width: 100%;
+      padding: 15px;
+      background: var(--btn);
+      color: var(--btn-text);
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 6px;
+      transition: opacity .15s, transform .1s;
+    }
+    .primary-btn:active { opacity: .8; transform: scale(.98); }
+    .primary-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+    .secondary-btn {
+      width: 100%;
+      padding: 14px;
+      background: var(--secondary);
+      color: var(--text);
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: opacity .15s;
+    }
+    .secondary-btn:active { opacity: .7; }
+
+    /* ── Orders feed ── */
+    .orders-list { padding-bottom: 88px; }
+
+    .order-card {
+      background: var(--secondary);
+      border-radius: 16px;
+      padding: 15px 15px 13px;
+      margin-bottom: 12px;
+    }
+    .order-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .order-title { font-size: 15px; font-weight: 600; line-height: 1.35; flex: 1; }
+    .order-reward {
+      background: var(--btn);
+      color: var(--btn-text);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 20px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .order-meta { font-size: 12px; color: var(--hint); }
+    .order-trust { font-size: 11px; color: var(--hint); margin-top: 2px; }
+
+    .match-btn {
+      width: 100%;
+      padding: 10px;
+      background: var(--btn);
+      color: var(--btn-text);
+      border: none;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 10px;
+      transition: opacity .15s;
+    }
+    .match-btn:active { opacity: .7; }
+    .match-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    .empty-state {
+      text-align: center;
+      padding: 64px 20px 20px;
+    }
+    .empty-state .icon { font-size: 52px; margin-bottom: 14px; }
+    .empty-state p { color: var(--hint); font-size: 15px; line-height: 1.5; }
+
+    /* ── FAB ── */
+    .fab {
+      position: fixed;
+      bottom: 24px;
+      right: 16px;
+      width: 56px;
+      height: 56px;
+      background: var(--btn);
+      color: var(--btn-text);
+      border: none;
+      border-radius: 50%;
+      font-size: 30px;
+      line-height: 1;
+      cursor: pointer;
+      box-shadow: 0 4px 18px rgba(0,0,0,.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform .1s, opacity .15s;
+      z-index: 10;
+    }
+    .fab:active { transform: scale(.93); opacity: .85; }
+
+    /* ── Bottom sheet modal ── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.45);
+      z-index: 50;
+      align-items: flex-end;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-sheet {
+      background: var(--bg);
+      border-radius: 20px 20px 0 0;
+      padding: 22px 16px 32px;
+      width: 100%;
+      animation: slideUp .2s ease;
+    }
+    @keyframes slideUp { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+    .modal-sheet h3 { font-size: 17px; font-weight: 700; margin-bottom: 16px; }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed;
+      bottom: 90px;
+      left: 50%;
+      transform: translateX(-50%) translateY(8px);
+      background: rgba(30,30,30,.92);
+      color: #fff;
+      padding: 9px 18px;
+      border-radius: 20px;
+      font-size: 14px;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .25s, transform .25s;
+      z-index: 99;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .spinner {
+      display: inline-block;
+      width: 18px; height: 18px;
+      border: 2px solid var(--secondary);
+      border-top-color: var(--btn);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════
+     Screen 1 — Home
+═══════════════════════════════════════ -->
+<div id="screen-home" class="screen active">
+  <div class="home-hero">
+    <div class="logo">🏘️</div>
+    <h1>NeighborLink</h1>
+    <p>Help neighbors. Build trust. Earn rewards.</p>
+  </div>
+
+  <button class="big-btn btn-go-out" onclick="App.goToTripForm()">
+    <span class="emoji">🛒</span>
+    <span class="label">I'm going out</span>
+    <span class="desc">Offer to pick things up nearby</span>
+  </button>
+
+  <button class="big-btn btn-need-help" onclick="App.goToOrders()">
+    <span class="emoji">🙋</span>
+    <span class="label">I need help</span>
+    <span class="desc">Browse what your building needs</span>
+  </button>
+</div>
+
+<!-- ═══════════════════════════════════════
+     Screen 2 — Trip Form
+═══════════════════════════════════════ -->
+<div id="screen-trip" class="screen">
+  <div class="screen-header">
+    <button class="back-btn" onclick="App.goHome()">← Back</button>
+    <h2>Post a Trip</h2>
+  </div>
+
+  <form id="trip-form" onsubmit="App.submitTrip(event)">
+    <div class="form-group">
+      <label>Where are you going?</label>
+      <select id="destination-type" required>
+        <option value="">Choose a destination…</option>
+        <option value="supermarket">🛒  Supermarket</option>
+        <option value="pharmacy">💊  Pharmacy</option>
+        <option value="bakery">🥖  Bakery</option>
+        <option value="hardware">🔧  Hardware Store</option>
+        <option value="post_office">📦  Post Office</option>
+        <option value="other">📍  Other</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>Back in (minutes)</label>
+      <input type="number" id="eta-minutes" min="5" max="300" placeholder="e.g. 45" required />
+    </div>
+
+    <div class="form-group">
+      <label>Max load I can carry (kg)</label>
+      <input type="number" id="max-load" min="0" max="50" step="0.5" placeholder="e.g. 5  (optional)" />
+    </div>
+
+    <button type="submit" class="primary-btn" id="trip-submit-btn">
+      Post Trip &amp; See Requests
+    </button>
+  </form>
+</div>
+
+<!-- ═══════════════════════════════════════
+     Screen 3 — Orders Feed
+═══════════════════════════════════════ -->
+<div id="screen-orders" class="screen">
+  <div class="screen-header">
+    <button class="back-btn" onclick="App.goHome()">← Back</button>
+    <h2>Requests Nearby</h2>
+  </div>
+
+  <div id="orders-list" class="orders-list">
+    <div class="empty-state">
+      <div class="icon">⏳</div>
+      <p>Loading requests…</p>
+    </div>
+  </div>
+
+  <button class="fab" onclick="App.openOrderModal()" title="Add a request">＋</button>
+</div>
+
+<!-- ═══════════════════════════════════════
+     Bottom sheet — New Request
+═══════════════════════════════════════ -->
+<div id="order-modal" class="modal-overlay" onclick="App.closeOrderModal(event)">
+  <div class="modal-sheet">
+    <h3>New Request</h3>
+    <form id="order-form" onsubmit="App.submitOrder(event)">
+      <div class="form-group">
+        <label>What do you need?</label>
+        <textarea id="order-title" placeholder="e.g. 1L of whole milk, a loaf of bread" required></textarea>
+      </div>
+      <div class="form-group">
+        <label>Reward (optional, $)</label>
+        <input type="number" id="reward-amount" min="0" step="0.5" placeholder="0  — enter a tip if you'd like" />
+      </div>
+      <button type="submit" class="primary-btn" id="order-submit-btn">Post Request</button>
+      <button type="button" class="secondary-btn" onclick="App.closeOrderModal()">Cancel</button>
+    </form>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ─── Config ────────────────────────────────────────────────────────────────
+const API = 'https://your-backend-url.com'; // ← replace with your deployed backend URL
+
+// ─── Telegram WebApp bootstrap ─────────────────────────────────────────────
+const tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
+
+// ─── App state ─────────────────────────────────────────────────────────────
+const state = {
+  user: null,       // resolved user record from backend
+  tripId: null,     // set after posting a trip — used for matching
+};
+
+// ─── App controller ────────────────────────────────────────────────────────
+const App = {
+
+  // Show / hide screens
+  show(screenId) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('screen-' + screenId).classList.add('active');
+  },
+
+  goHome() { App.show('home'); },
+  goToTripForm() { App.show('trip'); },
+  goToOrders() {
+    App.show('orders');
+    App.loadOrders();
+  },
+
+  // ── Screen 2: submit trip ─────────────────────────────────────────────
+  async submitTrip(e) {
+    e.preventDefault();
+    const btn = document.getElementById('trip-submit-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Posting…';
+
+    const payload = {
+      provider_id:      state.user?.id,
+      destination_type: document.getElementById('destination-type').value,
+      eta_minutes:      parseInt(document.getElementById('eta-minutes').value, 10),
+      max_load:         parseFloat(document.getElementById('max-load').value) || null,
+    };
+
+    try {
+      const res  = await fetch(`${API}/trips`, jsonPost(payload));
+      const trip = await res.json();
+      if (!res.ok) throw new Error(trip.error ?? 'Failed to post trip');
+
+      state.tripId = trip.id;
+      toast('Trip posted! Checking nearby requests…');
+      document.getElementById('trip-form').reset();
+      App.goToOrders();
+    } catch (err) {
+      toast('Error: ' + err.message);
+      btn.disabled = false;
+      btn.textContent = 'Post Trip & See Requests';
+    }
+  },
+
+  // ── Screen 3: load feed ───────────────────────────────────────────────
+  async loadOrders() {
+    const list = document.getElementById('orders-list');
+    list.innerHTML = '<div class="empty-state"><span class="spinner"></span> Loading…</div>';
+
+    const buildingId = state.user?.building_id;
+    const url = buildingId
+      ? `${API}/orders/nearby?building_id=${encodeURIComponent(buildingId)}`
+      : `${API}/orders/nearby?building_id=`;
+
+    try {
+      const res    = await fetch(url);
+      const orders = await res.json();
+      if (!res.ok) throw new Error(orders.error ?? 'Request failed');
+
+      if (!Array.isArray(orders) || orders.length === 0) {
+        list.innerHTML = `
+          <div class="empty-state">
+            <div class="icon">🏠</div>
+            <p>No open requests in your building.<br>Be the first to post one!</p>
+          </div>`;
+        return;
+      }
+
+      list.innerHTML = orders.map(o => {
+        const name   = esc(o.requester?.full_name ?? 'Neighbor');
+        const trust  = o.requester?.trust_score ?? '—';
+        const reward = o.reward_amount > 0 ? `<span class="order-reward">$${o.reward_amount}</span>` : '';
+        const matchBtn = state.tripId
+          ? `<button class="match-btn" onclick="App.matchOrder('${o.id}', this)">I can bring this →</button>`
+          : '';
+        return `
+          <div class="order-card" id="order-${o.id}">
+            <div class="order-card-top">
+              <span class="order-title">${esc(o.title)}</span>
+              ${reward}
+            </div>
+            <div class="order-meta">From ${name}</div>
+            <div class="order-trust">Trust score: ${trust}</div>
+            ${matchBtn}
+          </div>`;
+      }).join('');
+    } catch (err) {
+      list.innerHTML = `
+        <div class="empty-state">
+          <div class="icon">⚠️</div>
+          <p>Couldn't load requests.<br>${esc(err.message)}</p>
+        </div>`;
+    }
+  },
+
+  // ── Match order to active trip ────────────────────────────────────────
+  async matchOrder(orderId, btn) {
+    if (!state.tripId) { toast('Post a trip first to accept orders'); return; }
+    btn.disabled = true;
+    btn.textContent = 'Matching…';
+
+    try {
+      const res   = await fetch(`${API}/matches`, jsonPost({ trip_id: state.tripId, order_id: orderId }));
+      const match = await res.json();
+      if (!res.ok) throw new Error(match.error ?? 'Match failed');
+
+      toast('Matched! Your neighbor will be thrilled 🎉');
+      document.getElementById('order-' + orderId)?.remove();
+
+      // Show empty state if nothing left
+      const remaining = document.querySelectorAll('.order-card');
+      if (remaining.length === 0) {
+        document.getElementById('orders-list').innerHTML = `
+          <div class="empty-state">
+            <div class="icon">✅</div>
+            <p>You've matched everything nearby.<br>Great neighbor!</p>
+          </div>`;
+      }
+    } catch (err) {
+      toast('Error: ' + err.message);
+      btn.disabled = false;
+      btn.textContent = 'I can bring this →';
+    }
+  },
+
+  // ── Order request modal ───────────────────────────────────────────────
+  openOrderModal() {
+    document.getElementById('order-modal').classList.add('open');
+  },
+  closeOrderModal(e) {
+    if (e && e.target !== document.getElementById('order-modal')) return;
+    document.getElementById('order-modal').classList.remove('open');
+  },
+
+  async submitOrder(e) {
+    e.preventDefault();
+    const btn = document.getElementById('order-submit-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Posting…';
+
+    const payload = {
+      requester_id:  state.user?.id,
+      title:         document.getElementById('order-title').value.trim(),
+      reward_amount: parseFloat(document.getElementById('reward-amount').value) || 0,
+    };
+
+    try {
+      const res   = await fetch(`${API}/orders`, jsonPost(payload));
+      const order = await res.json();
+      if (!res.ok) throw new Error(order.error ?? 'Failed to post request');
+
+      toast('Request posted!');
+      document.getElementById('order-form').reset();
+      document.getElementById('order-modal').classList.remove('open');
+      App.loadOrders();
+    } catch (err) {
+      toast('Error: ' + err.message);
+    }
+    btn.disabled = false;
+    btn.textContent = 'Post Request';
+  },
+};
+
+// ─── Helpers ───────────────────────────────────────────────────────────────
+function jsonPost(body) {
+  return {
+    method:  'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body:    JSON.stringify(body),
+  };
+}
+
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+// ─── Bootstrap: upsert user on app open ────────────────────────────────────
+(async function init() {
+  const tgUser = tg.initDataUnsafe?.user;
+
+  if (!tgUser) {
+    // Dev / browser preview fallback
+    state.user = { id: null, building_id: null, full_name: 'Dev User' };
+    return;
+  }
+
+  try {
+    const res  = await fetch(`${API}/users/upsert`, jsonPost({
+      telegram_id: tgUser.id,
+      full_name:   [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' '),
+    }));
+    state.user = await res.json();
+  } catch (err) {
+    console.error('User init failed:', err);
+  }
+})();
+</script>
+</body>
+</html>
