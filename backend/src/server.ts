@@ -1,31 +1,65 @@
-import express from 'express';
-import cors from 'cors';
-import dotenv from 'dotenv';
+import express from 'express'
+import cors from 'cors'
+import './telegram'
+import authRouter from './routes/auth'
 
-import tripsRouter from './routes/trips';
-import ordersRouter from './routes/orders';
-import matchesRouter from './routes/matches';
-import usersRouter from './routes/users';
+const app = express()
+const PORT = process.env.PORT || 3000
 
-dotenv.config();
+app.use(cors())
+app.use(express.json())
 
-const app = express();
-const PORT = process.env.PORT ?? 3000;
+// Health check
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok', service: 'Zmogu API' })
+})
 
-app.use(cors());
-app.use(express.json());
+// Routes
+app.use('/auth', authRouter)
 
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', service: 'NeighborLink API' });
-});
+// Orders
+app.get('/orders/nearby', async (req, res) => {
+  const { createClient } = await import('@supabase/supabase-js')
+  const supabase = createClient(
+    process.env.SUPABASE_URL!,
+    process.env.SUPABASE_ANON_KEY!
+  )
+  const { lat, lng, radius = 1000 } = req.query
+  const { data, error } = await supabase
+    .from('orders')
+    .select('*')
+    .eq('status', 'active')
+  if (error) return res.status(500).json({ error })
+  res.json(data || [])
+})
 
-app.use('/users', usersRouter);
-app.use('/trips', tripsRouter);
-app.use('/orders', ordersRouter);
-app.use('/matches', matchesRouter);
+app.post('/orders', async (req, res) => {
+  const { createClient } = await import('@supabase/supabase-js')
+  const supabase = createClient(
+    process.env.SUPABASE_URL!,
+    process.env.SUPABASE_ANON_KEY!
+  )
+  const { user_id, category_id, description, kudos, lat, lng, floor, leave_at_door, minutes } = req.body
+  const { data, error } = await supabase
+    .from('orders')
+    .insert({
+      user_id,
+      category_id,
+      description,
+      kudos,
+      lat,
+      lng,
+      floor,
+      leave_at_door,
+      minutes,
+      status: 'active'
+    })
+    .select()
+    .single()
+  if (error) return res.status(500).json({ error })
+  res.json(data)
+})
 
 app.listen(PORT, () => {
-  console.log(`NeighborLink backend listening on port ${PORT}`);
-});
-
-export default app;
+  console.log(`🚀 Zmogu API запущено на порту ${PORT}`)
+})
